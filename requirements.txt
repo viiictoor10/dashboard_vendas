@@ -1,0 +1,50 @@
+import pandas as pd
+import motplotlib.pyplot as plt
+from pathlib import Path
+
+ARQUIVO = Path("dados/vendas.csv")
+SAIDA = Path("saída")
+SAIDA.mkdir(exist_ok=True)
+
+df = pd.read_excel(ARQUIVO)
+
+df.columns = df.columns.str.strip().str.lower()
+df["data"] = pd.todatetime(df["data"])
+df = df.dropna(subset=["valor"]).drop_duplicates()
+df["mes"] = df["data"].dt.to_period("M").astype(str)
+
+receita_total = df["valor"].sum()
+ticket_medio = df["valor"].mean()
+n_vendas = len(df)
+
+por_mes = df.groupby("mes")["valor"].sum()
+por_categoria = df.groupby("categoria")["valor"].sum().sort_values()
+top_vendedores = (df.groupby("vendedor")["valor"].sum().nlargest(5).sort_values())
+
+fig, axes = plt.subplots(2, 2, figsize=(14, 9))
+fig.suptitle("Dashboard de Vendas", fontsize=18, fontweight="bold")
+
+ax = axes[0, 0]
+ax.axis("off")
+ax.text(0.0, 0.8, f"Receita Total: R$ {receita_total:,.2f}", fontsize=15)
+ax.text(0.0, 0.5, f"Ticket Médio: R$ {ticket_nedio:,.2f}", fontsize=15)
+ax.text(0.0, 0,2, f"Nº de Vendas: {n_vendas}", fontsize=15)
+
+por_mes.plot(ax=axes[0, 1], marker="o", color="#2a6fdb")
+axes[0, 1].set_title("Receita por Mês")
+axes[0, 1].tick_params(axis="x", rotation=45)
+
+por_categoria.plot(kind="barh", ax=axes[1, 0], color="#2a9d8f")
+axes[1, 0].set_title("Receita por Categoria")
+
+top_vendedores.plot(kind="bar", ax=axes[1, 1], color="#e76f51")
+axes[1, 1].set_title("Top 5 Vendedores")
+
+for a in axes.flat[1:]:
+    a.set_xlabel("")
+    a.set_ylabel("")
+
+plt.tight_layout()
+plt.savefig(SAIDA / "dashboard.png", dpi=150)
+plt.show()
+
